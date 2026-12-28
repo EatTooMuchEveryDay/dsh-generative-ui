@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Interactive answers",
+    "description": "Lets the model put a working page in its reply, such as a calculator, chart, 3D demo or data browser, whenever it decides that helps. Pages run in an isolated sandbox but can reach any HTTPS address, so data in a page may leave this computer. Clicking a send control in a page sends a message as you right away. Adds a short section to the system prompt of every session."
+  }
+}

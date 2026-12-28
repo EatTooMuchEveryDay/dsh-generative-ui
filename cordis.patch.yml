@@ -1,0 +1,3 @@
+- insert:
+    - id: generative-ui
+      name: '@local/dsh-generative-ui'
