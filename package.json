@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-generative-ui",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "type": "module",
   "description": "Let the model answer with interactive pages that run inside the chat.",

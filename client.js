@@ -5,8 +5,14 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const ns = 'local.generative-ui'
 
-    // Pages may use any https host. Plain http stays blocked: that is where this app and other local services listen.
-    const POLICY = "default-src https: wss: data: blob: 'unsafe-inline' 'unsafe-eval'; frame-src 'none'; form-action 'none'"
+    // Hosts a page may reach under each network setting; index.js describes them to the model.
+    // Plain http stays blocked in all of them: that is where this app and other local services listen.
+    const SOURCES = {
+      open: 'https: wss:',
+      cdn: 'https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://esm.sh https://fonts.googleapis.com https://fonts.gstatic.com',
+      offline: '',
+    }
+    const policy = network => `default-src ${SOURCES[network]} data: blob: 'unsafe-inline' 'unsafe-eval'; frame-src 'none'; form-action 'none'`
     // Never add allow-same-origin: it would give pages the app's origin.
     const SANDBOX = 'allow-scripts allow-forms allow-downloads'
     const ALLOW = 'clipboard-write *; fullscreen *'
@@ -111,7 +117,7 @@ window.__ModuleLoader__.load({
       }, true)
     }
 
-    const SHELL = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${POLICY}">`
+    const shell = network => `<!doctype html><meta http-equiv="Content-Security-Policy" content="${policy(network)}">`
       + '<style>body{margin:0;overflow:hidden}iframe{position:absolute;inset:0;width:100%;height:max(100%,480px);border:0}</style>'
       + `<body><script>(${shellScript})('${SANDBOX}','${ALLOW}')</script>`
 
@@ -133,12 +139,28 @@ window.__ModuleLoader__.load({
     const zh = {
       frame: '交互页面', building: '正在生成页面…', expand: '展开', collapse: '收起', code: '查看代码', hideCode: '隐藏代码',
       failed: '页面出错：', unreadable: '无法读取文件：', fix: '让模型修复', fixRequest: '你刚才生成的交互页面出错了，请修复：',
-      sent: '已发送，几秒后可再次发送。',
+      sent: '已发送，几秒后可再次发送。', busy: '输入框正忙，请稍后再试。',
+      network: '联网范围',
+      open: '任何 HTTPS 地址', openHint: '地图、外部图片和公开接口都能用。页面里的数据可能被发到外部。',
+      cdn: '只允许常用 CDN', cdnHint: '能加载 three.js、D3 这类库，用不了地图、外部图片和公开接口。',
+      offline: '完全离线', offlineHint: '不能加载任何外部资源，复杂图表和 3D 会受限。',
+      send: '页面里的点击怎么回到对话',
+      direct: '点击后直接发送', directHint: '立即以你的名义发出，一次点击最多一条。',
+      composer: '放进输入框', composerHint: '你确认或修改后，自己按发送。',
+      live: '选择后立即生效。更改联网范围会重新载入已打开的页面。', saveFailed: '没有保存成功，请重试。',
     }
     const en = {
       frame: 'Interactive page', building: 'Building the page…', expand: 'Expand', collapse: 'Collapse', code: 'View code', hideCode: 'Hide code',
       failed: 'Page error: ', unreadable: 'Could not read the file: ', fix: 'Ask for a fix', fixRequest: 'The interactive page you just made failed. Please fix it: ',
-      sent: 'Sent. You can send again in a few seconds.',
+      sent: 'Sent. You can send again in a few seconds.', busy: 'The message box is busy. Try again in a moment.',
+      network: 'Network access',
+      open: 'Any HTTPS address', openHint: 'Maps, remote images and public APIs work. Data in a page may leave this computer.',
+      cdn: 'Common CDNs only', cdnHint: 'Libraries such as three.js and D3 load. Maps, remote images and public APIs do not.',
+      offline: 'Offline', offlineHint: 'Nothing loads from other hosts, which limits complex charts and 3D.',
+      send: 'How clicks in a page reach the chat',
+      direct: 'Send right away', directHint: 'Goes out as your message at once, at most one per click.',
+      composer: 'Put in the message box', composerHint: 'You review or edit the text, then send it yourself.',
+      live: 'Changes apply right away. Changing network access reloads open pages.', saveFailed: 'Could not save. Try again.',
     }
 
     const styles = `
@@ -152,13 +174,51 @@ window.__ModuleLoader__.load({
       .generative-ui-panel::backdrop { background:rgba(0,0,0,.4); }
       .generative-ui-panel:modal > iframe { flex:1; min-height:0; }
     `
+    const settingsStyles = `
+      .generative-ui-settings { display:flex; flex-direction:column; gap:20px; color:var(--dsw-alias-label-primary); font-size:14px; line-height:20px; }
+      .generative-ui-settings fieldset { display:flex; flex-direction:column; gap:10px; min-width:0; margin:0; padding:0; border:0; }
+      .generative-ui-settings legend { margin-bottom:10px; padding:0; font-weight:500; }
+      .generative-ui-settings label { display:flex; gap:8px; cursor:pointer; }
+      .generative-ui-settings fieldset:disabled label { opacity:.5; cursor:default; }
+      .generative-ui-settings input { flex:none; width:14px; height:14px; margin:3px 0; accent-color:var(--dsw-alias-state-business-primary); }
+      .generative-ui-settings small { display:block; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
+      .generative-ui-settings p { margin:0; color:var(--dsw-alias-label-tertiary); font-size:12px; line-height:18px; }
+      .generative-ui-settings [role=alert] { color:var(--dsw-alias-state-error-primary); }
+    `
 
     return {
-      inject: ['slots', 'locale', 'theme', 'sessions', 'remote', 'remote.workspaceFiles'],
+      inject: ['slots', 'locale', 'theme', 'sessions', 'configForms', 'remote', 'remote.workspaceFiles'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(ns, { en, zh }))
 
+        const settings = ctx.configForms.get('generative-ui')
+        const subscribe = listener => settings.subscribe(listener)
+        const snapshot = () => settings.getSnapshot()
+        const useSettings = () => React.useSyncExternalStore(subscribe, snapshot)
+
+        function Settings({ t }) {
+          const { value, writable } = useSettings()
+          const [failed, setFailed] = React.useState(false)
+          if (!value) return null
+          async function choose(field, option) {
+            setFailed(false)
+            setFailed(!await settings.set(field, option).catch(() => false))
+          }
+          const group = (field, options) => h('fieldset', { disabled: !writable },
+            h('legend', null, t(field)),
+            options.map(option => h('label', { key: option },
+              h('input', { type: 'radio', name: `generative-ui-${field}`, checked: value[field] === option, onChange: () => choose(field, option) }),
+              h('span', null, t(option), h('small', null, t(`${option}Hint`))))))
+          return h('div', { className: 'generative-ui-settings' },
+            h('style', null, settingsStyles),
+            group('network', ['open', 'cdn', 'offline']),
+            group('send', ['direct', 'composer']),
+            failed ? h('p', { role: 'alert' }, t('saveFailed')) : h('p', null, t('live')))
+        }
+
         function UiBlock({ code, streaming, children, sessionId, useTheme, t }) {
+          // Undefined until DSH has read the settings; pages wait for it instead of starting with a wider policy.
+          const options = useSettings().value
           const theme = useTheme(state => state.active)
           const scheme = theme.colorScheme
           const panel = React.useRef(null)
@@ -168,7 +228,7 @@ window.__ModuleLoader__.load({
           const [file, setFile] = React.useState()
           const [height, setHeight] = React.useState(() => heights.get(code) ?? 320)
           const [notice, setNotice] = React.useState()
-          const [sent, setSent] = React.useState(false)
+          const [delivery, setDelivery] = React.useState()
           const sending = React.useRef(false)
           const [expanded, setExpanded] = React.useState(false)
           const [showCode, setShowCode] = React.useState(false)
@@ -181,15 +241,24 @@ window.__ModuleLoader__.load({
 
           function send(text) {
             if (sending.current || !text.trim()) return
-            sending.current = true
             setExpanded(false)
-            setSent(true)
+            const scope = ctx.sessions.scope(sessionId)
+            const conversation = scope.get('conversation')
+            if (options.send === 'composer') {
+              const added = conversation.input.requestDraftInitialization(
+                ctx.sessions.binding(sessionId), { prompt: text, whenDraftExists: 'append' }) === 'applied'
+              setDelivery(added ? undefined : 'busy')
+              if (added) conversation.input.for(scope).focus()
+              return
+            }
+            sending.current = true
+            setDelivery('sent')
             const release = () => {
               sending.current = false
-              setSent(false)
+              setDelivery(undefined)
             }
             // DSH shows the reason when the Host refuses a message; the page can then try again at once.
-            ctx.sessions.scope(sessionId).get('conversation').send(text).then(() => setTimeout(release, SEND_PAUSE), release)
+            conversation.send(text).then(() => setTimeout(release, SEND_PAUSE), release)
           }
 
           function receive(message) {
@@ -271,13 +340,13 @@ window.__ModuleLoader__.load({
             return () => dialog.close()
           }, [expanded])
 
-          const status = sent ? t('sent') : finished ? notice?.text : t('building')
+          const status = delivery ? t(delivery) : finished ? notice?.text : t('building')
           return h('div', { style: expanded ? { height: height + 24 } : undefined },
             h('style', null, styles),
             // Inline, this is a closed dialog that the styles keep visible.
             h('dialog', { ref: panel, className: 'generative-ui-panel', closedby: 'any', onClose: () => setExpanded(false),
               role: expanded ? 'dialog' : 'group', 'aria-modal': expanded || undefined, 'aria-label': t('frame') },
-              near ? h('iframe', { ref: frame, title: t('frame'), srcDoc: SHELL, sandbox: SANDBOX, allow: ALLOW,
+              near && options ? h('iframe', { key: options.network, ref: frame, title: t('frame'), srcDoc: shell(options.network), sandbox: SANDBOX, allow: ALLOW,
                 style: { height: expanded ? undefined : height, colorScheme: scheme } })
                 : h('div', { style: { height } }),
               h('div', { className: 'generative-ui-bar' },
@@ -291,6 +360,9 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({
           name: 'conversation.chat.markdown.fence', key: 'ui', id: 'generative-ui', locale: ns,
         }, UiBlock))
+        ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
+          name: 'plugins.bundle.config', key: '@local/dsh-generative-ui', locale: ns,
+        }, Settings))
       },
     }
   },
