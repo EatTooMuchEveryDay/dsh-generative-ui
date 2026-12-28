@@ -45,3 +45,7 @@ https://github.com/EatTooMuchEveryDay/dsh-generative-ui.git#v1.1.0
 - 给模型的说明：`index.js` 的 `prompt`。
 
 针对 DeepSeek Harness Desktop `0.3.0-rc.5` 编写。沙箱、流式显示、交互和设置在无头 Chromium 149 中测试过。
+
+## 许可
+
+[MIT-NC](LICENSE)：在 MIT 的基础上限制为非商业用途。可以免费使用、修改和分发，需保留版权声明；商业使用请先取得作者的书面许可。
