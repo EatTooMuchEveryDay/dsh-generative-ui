@@ -196,6 +196,14 @@ window.__ModuleLoader__.load({
         const snapshot = () => settings.getSnapshot()
         const useSettings = () => React.useSyncExternalStore(subscribe, snapshot)
 
+        // DSH reads files by absolute path, on the execution host when the session works on one.
+        function locate(sessionId, path) {
+          const { session } = ctx.sessions.binding(sessionId)
+          const host = session.projections.faceOf('workingDirectoryHost').getSnapshot()
+          const absolute = /^(\/|\\\\|[a-z]:[/\\])/i.test(path) ? path : `${session.executionWorkingDirectory()}/${path}`
+          return host ? { path: absolute, hostId: host.id } : { path: absolute }
+        }
+
         function Settings({ t }) {
           const { value, writable } = useSettings()
           const [failed, setFailed] = React.useState(false)
@@ -302,7 +310,7 @@ window.__ModuleLoader__.load({
           React.useEffect(() => {
             if (!near || !finished || !path) return
             const abort = new AbortController()
-            void ctx.remote.workspaceFiles.readBytes(sessionId, path, {}, abort.signal).then((result) => {
+            void ctx.remote.workspaceFiles.readBytes(sessionId, locate(sessionId, path), {}, abort.signal).then((result) => {
               if (abort.signal.aborted) return
               if (result.ok) setFile(new TextDecoder().decode(result.value.data))
               else setNotice({ text: t('unreadable') + result.error.message })
