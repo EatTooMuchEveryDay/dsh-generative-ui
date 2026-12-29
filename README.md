@@ -12,10 +12,10 @@
 
 ## 安装
 
-打开 DSH 的「插件」→「添加插件」，将这个地址粘贴到插件输入框，点「安装」。地址对应 v1.1.1 版本。
+打开 DSH 的「插件」→「添加插件」，将这个地址粘贴到插件输入框，点「安装」。地址对应 v1.1.2 版本。
 
 ```text
-https://github.com/EatTooMuchEveryDay/dsh-generative-ui.git#v1.1.1
+https://github.com/EatTooMuchEveryDay/dsh-generative-ui.git#v1.1.2
 ```
 
 安装后对所有会话生效。不想用时，在「插件」页关闭「交互式回答」。
@@ -44,7 +44,7 @@ https://github.com/EatTooMuchEveryDay/dsh-generative-ui.git#v1.1.1
 - 各联网范围允许的地址：`client.js` 开头的 `SOURCES`，同时改 `index.js` 里的 `NETWORK`。
 - 给模型的说明：`index.js` 的 `prompt`。
 
-针对 DeepSeek Harness `0.4.0-rc.2` 编写，需要这个版本或更高的 0.4.x 版本。文件路径、沙箱、流式显示、交互和设置在无头 Chromium 149 中测试过；没有测试过读取远程执行主机上的文件。
+针对 DeepSeek Harness `0.4.0-rc.2` 编写，需要这个版本或更高版本。文件路径、沙箱、流式显示、交互和设置在无头 Chromium 149 中测试过；没有测试过读取远程执行主机上的文件。
 
 ## 许可
 
